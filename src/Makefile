@@ -19,17 +19,30 @@ SUBDIRS = \
 	backend \
 	backend/utils/mb/conversion_procs \
 	backend/snowball \
-	include \
+	include
+
+# pgandroid builds an embedded library — no client-server split, so libpq,
+# client tools (psql, pg_dump, initdb binary, etc.), frontend utilities, and
+# replication are not needed.  initdb source is #include'd into the backend.
+ifeq (,$(findstring __ANDROID_PGANDROID__,$(CFLAGS)))
+SUBDIRS += \
 	interfaces \
 	backend/replication/libpqwalreceiver \
 	backend/replication/pgoutput \
 	fe_utils \
-	bin \
+	bin
+endif
+
+SUBDIRS += \
 	pl \
-	makefiles \
+	makefiles
+
+ifeq (,$(findstring __ANDROID_PGANDROID__,$(CFLAGS)))
+SUBDIRS += \
 	test/regress \
 	test/isolation \
 	test/perl
+endif
 
 ifeq ($(with_llvm), yes)
 SUBDIRS += backend/jit/llvm
