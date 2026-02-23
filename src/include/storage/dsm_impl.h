@@ -26,6 +26,14 @@
 #ifdef WIN32
 #define USE_DSM_WINDOWS
 #define DEFAULT_DYNAMIC_SHARED_MEMORY_TYPE		DSM_IMPL_WINDOWS
+#elif defined(__ANDROID_PGANDROID__)
+/*
+ * Android (Bionic libc) does not implement shm_open/shm_unlink (POSIX shared
+ * memory) and SELinux blocks System V IPC.  For single-user embedded mode we
+ * only need mmap-based DSM, which works fine on Android.
+ */
+#define USE_DSM_MMAP
+#define DEFAULT_DYNAMIC_SHARED_MEMORY_TYPE		DSM_IMPL_MMAP
 #else
 #ifdef HAVE_SHM_OPEN
 #define USE_DSM_POSIX
