@@ -32,4 +32,6 @@ PREFIX="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/build-android-arm64"
     CPPFLAGS="-D_GNU_SOURCE -I$OPENSSL_DIR/include" \
     LDFLAGS="-L$OPENSSL_DIR/lib" \
     OPENSSL_CFLAGS="-I$OPENSSL_DIR/include" \
-    OPENSSL_LIBS="-L$OPENSSL_DIR/lib -lssl -lcrypto"
+    OPENSSL_LIBS="-L$OPENSSL_DIR/lib -lssl -lcrypto" \
+    ac_cv_func_backtrace_symbols=no \
+    ac_cv_header_execinfo_h=no
