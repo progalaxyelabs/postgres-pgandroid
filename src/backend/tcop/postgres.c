@@ -4159,7 +4159,11 @@ PostgresSingleUserMain(int argc, char *argv[],
 
 	/* Acquire configuration parameters */
 	if (!SelectConfigFiles(userDoption, progname))
+#ifdef __ANDROID_PGANDROID__
+		return;
+#else
 		proc_exit(1);
+#endif
 
 	/*
 	 * Validate we have been given a reasonable-looking DataDir and change
@@ -4993,7 +4997,13 @@ PostgresMain(const char *dbname, const char *username)
 				 * it will fail to be called during other backend-shutdown
 				 * scenarios.
 				 */
+
+#ifdef __ANDROID_PGANDROID__
+				/* Return instead of exiting — let caller reset state */
+				return;
+#else
 				proc_exit(0);
+#endif
 
 			case PqMsg_CopyData:
 			case PqMsg_CopyDone:

@@ -209,9 +209,22 @@ InitStandaloneProcess(const char *argv0)
 	/* Compute paths, no postmaster to inherit from */
 	if (my_exec_path[0] == '\0')
 	{
+#ifdef __ANDROID_PGANDROID__
+		/*
+		 * Android: there is no postgres binary.  Derive a fake exec path
+		 * from PGDATA so that get_pkglib_path and get_share_path work.
+		 * The share directory is expected at PGDATA/../share/.
+		 */
+		const char *pgdata = getenv("PGDATA");
+		if (pgdata)
+			snprintf(my_exec_path, MAXPGPATH, "%s/../bin/postgres", pgdata);
+		else
+			strlcpy(my_exec_path, "/pgandroid/bin/postgres", MAXPGPATH);
+#else
 		if (find_my_exec(argv0, my_exec_path) < 0)
 			elog(FATAL, "%s: could not locate my own executable path",
 				 argv0);
+#endif
 	}
 
 	if (pkglib_path[0] == '\0')

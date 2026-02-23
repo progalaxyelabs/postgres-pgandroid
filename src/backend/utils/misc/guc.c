@@ -1791,6 +1791,28 @@ SelectConfigFiles(const char *userDoption, const char *progname)
 	struct stat stat_buf;
 	struct config_string *data_directory_rec;
 
+#ifdef __ANDROID_PGANDROID__
+	/*
+	 * Android embedded mode: skip config file processing entirely.
+	 * Just set DataDir from PGDATA and return.  There is no
+	 * postgresql.conf on Android — GUCs are set via ANDROID_PGOPTS
+	 * in android_pgandroid.h.
+	 */
+	{
+		const char *datadir = userDoption ? userDoption : getenv("PGDATA");
+		if (datadir)
+		{
+			SetDataDir(datadir);
+			SetConfigOption("data_directory", DataDir,
+							PGC_POSTMASTER, PGC_S_OVERRIDE);
+			pg_timezone_abbrev_initialize();
+			return true;
+		}
+		write_stderr("%s: no data directory specified\n", progname);
+		return false;
+	}
+#endif
+
 	/* configdir is -D option, or $PGDATA if no -D */
 	if (userDoption)
 		configdir = make_absolute_path(userDoption);

@@ -910,6 +910,20 @@ pq_recvbuf(void)
 			PqRecvLength = PqRecvPointer = 0;
 	}
 
+#ifdef __ANDROID_PGANDROID__
+	/*
+	 * Android: read from in-memory buffer instead of socket.
+	 * pgandroid_io_read() is defined in pgandroid_io.c.
+	 */
+	{
+		int n = pgandroid_io_read(PqRecvBuffer + PqRecvLength,
+								 PQ_RECV_BUFFER_SIZE - PqRecvLength);
+		if (n <= 0)
+			return EOF;
+		PqRecvLength += n;
+		return 0;
+	}
+#else
 	/* Ensure that we're in blocking mode */
 	socket_set_nonblocking(false);
 
@@ -953,6 +967,7 @@ pq_recvbuf(void)
 		PqRecvLength += r;
 		return 0;
 	}
+#endif /* __ANDROID_PGANDROID__ */
 }
 
 /* --------------------------------
@@ -1358,6 +1373,16 @@ internal_flush(void)
 static pg_noinline int
 internal_flush_buffer(const char *buf, size_t *start, size_t *end)
 {
+#ifdef __ANDROID_PGANDROID__
+	/*
+	 * Android: collect response bytes in the pgandroid output buffer
+	 * instead of writing to a socket.
+	 */
+	if (*end > *start)
+		pgandroid_io_write(buf + *start, *end - *start);
+	*start = *end = 0;
+	return 0;
+#else
 	static int	last_reported_send_errno = 0;
 
 	const char *bufptr = buf + *start;
@@ -1420,6 +1445,7 @@ internal_flush_buffer(const char *buf, size_t *start, size_t *end)
 
 	*start = *end = 0;
 	return 0;
+#endif /* __ANDROID_PGANDROID__ */
 }
 
 /* --------------------------------

@@ -1,0 +1,17 @@
+# src/template/android
+#
+# Template for Android cross-compilation (pgandroid).
+# Used with: ./configure --with-template=android
+#
+# Android uses Bionic libc, not glibc. Named POSIX semaphores are
+# available but unnamed semaphores are preferred (no /dev/shm needed).
+
+if test x"$PREFERRED_SEMAPHORES" = x"" ; then
+  PREFERRED_SEMAPHORES=UNNAMED_POSIX
+fi
+
+# Android NDK requires _GNU_SOURCE for various POSIX extensions
+CPPFLAGS="$CPPFLAGS -D_GNU_SOURCE"
+
+# Shared library flags
+CFLAGS_SL="-fPIC"

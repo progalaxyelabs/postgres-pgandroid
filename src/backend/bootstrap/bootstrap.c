@@ -338,8 +338,11 @@ BootstrapModeMain(int argc, char *argv[], bool check_only)
 	 * To ensure that src/common/link-canary.c is linked into the backend, we
 	 * must call it from somewhere.  Here is as good as anywhere.
 	 */
+#ifndef __ANDROID_PGANDROID__
+	/* pgandroid intentionally links frontend+backend code in one .so */
 	if (pg_link_canary_is_frontend())
 		elog(ERROR, "backend is incorrectly linked to frontend functions");
+#endif
 
 	InitPostgres(NULL, InvalidOid, NULL, InvalidOid, 0, NULL);
 
@@ -365,7 +368,12 @@ BootstrapModeMain(int argc, char *argv[], bool check_only)
 
 	/* Clean up and exit */
 	cleanup();
+#ifdef __ANDROID_PGANDROID__
+	/* Return instead of exiting so initdb can proceed to the next phase */
+	return;
+#else
 	proc_exit(0);
+#endif
 }
 
 
