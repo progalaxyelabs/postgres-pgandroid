@@ -67,6 +67,13 @@
  */
 
 
+unsigned long UsedShmemSegID = 0;
+void	   *UsedShmemSegAddr = NULL;
+
+static Size AnonymousShmemSize;
+static void *AnonymousShmem = NULL;
+
+#ifndef __ANDROID_PGANDROID__
 typedef key_t IpcMemoryKey;		/* shared memory key passed to shmget(2) */
 typedef int IpcMemoryId;		/* shared memory ID returned by shmget(2) */
 
@@ -90,20 +97,16 @@ typedef enum
 	SHMSTATE_UNATTACHED,		/* pertinent to DataDir, no attached PIDs */
 } IpcMemoryState;
 
-
-unsigned long UsedShmemSegID = 0;
-void	   *UsedShmemSegAddr = NULL;
-
-static Size AnonymousShmemSize;
-static void *AnonymousShmem = NULL;
-
 static void *InternalIpcMemoryCreate(IpcMemoryKey memKey, Size size);
 static void IpcMemoryDetach(int status, Datum shmaddr);
 static void IpcMemoryDelete(int status, Datum shmId);
 static IpcMemoryState PGSharedMemoryAttach(IpcMemoryId shmId,
 										   void *attachAt,
 										   PGShmemHeader **addr);
+#endif /* !__ANDROID_PGANDROID__ */
 
+
+#ifndef __ANDROID_PGANDROID__
 
 /*
  *	InternalIpcMemoryCreate(memKey, size)
@@ -302,20 +305,19 @@ IpcMemoryDelete(int status, Datum shmId)
 			 DatumGetInt32(shmId), IPC_RMID);
 }
 
+#endif /* !__ANDROID_PGANDROID__ */
+
 /*
  * PGSharedMemoryIsInUse
  *
  * Is a previously-existing shmem segment still existing and in use?
- *
- * The point of this exercise is to detect the case where a prior postmaster
- * crashed, but it left child backends that are still running.  Therefore
- * we only care about shmem segments that are associated with the intended
- * DataDir.  This is an important consideration since accidental matches of
- * shmem segment IDs are reasonably common.
  */
 bool
 PGSharedMemoryIsInUse(unsigned long id1, unsigned long id2)
 {
+#ifdef __ANDROID_PGANDROID__
+	return false;				/* No SysV segments; single-user mode only */
+#else
 	PGShmemHeader *memAddress;
 	IpcMemoryState state;
 
@@ -333,8 +335,10 @@ PGSharedMemoryIsInUse(unsigned long id1, unsigned long id2)
 			return true;
 	}
 	return true;
+#endif /* !__ANDROID_PGANDROID__ */
 }
 
+#ifndef __ANDROID_PGANDROID__
 /*
  * Test for a segment with id shmId; see comment at IpcMemoryState.
  *
@@ -452,6 +456,8 @@ PGSharedMemoryAttach(IpcMemoryId shmId,
 	 */
 	return shmStat.shm_nattch == 0 ? SHMSTATE_UNATTACHED : SHMSTATE_ATTACHED;
 }
+
+#endif /* !__ANDROID_PGANDROID__ */
 
 /*
  * Identify the huge page size to use, and compute the related mmap flags.
@@ -700,6 +706,42 @@ PGShmemHeader *
 PGSharedMemoryCreate(Size size,
 					 PGShmemHeader **shim)
 {
+#ifdef __ANDROID_PGANDROID__
+	/*
+	 * Android (Bionic libc): SELinux blocks shmget/shmat on real devices.
+	 * In single-user embedded mode there is no postmaster, so the SysV
+	 * interlock shim is unnecessary.  Use anonymous mmap only.
+	 */
+	PGShmemHeader *hdr;
+	struct stat statbuf;
+
+	if (stat(DataDir, &statbuf) < 0)
+		ereport(FATAL,
+				(errcode_for_file_access(),
+				 errmsg("could not stat data directory \"%s\": %m",
+						DataDir)));
+
+	Assert(size > MAXALIGN(sizeof(PGShmemHeader)));
+
+	AnonymousShmem = CreateAnonymousSegment(&size);
+	AnonymousShmemSize = size;
+	on_shmem_exit(AnonymousShmemDetach, (Datum) 0);
+
+	hdr = (PGShmemHeader *) AnonymousShmem;
+	hdr->creatorPID = getpid();
+	hdr->magic = PGShmemMagic;
+	hdr->dsm_control = 0;
+	hdr->device = statbuf.st_dev;
+	hdr->inode = statbuf.st_ino;
+	hdr->totalsize = size;
+	hdr->freeoffset = MAXALIGN(sizeof(PGShmemHeader));
+	*shim = hdr;
+
+	UsedShmemSegAddr = AnonymousShmem;
+	UsedShmemSegID = 0;
+
+	return hdr;
+#else /* !__ANDROID_PGANDROID__ */
 	IpcMemoryKey NextShmemSegID;
 	void	   *memAddress;
 	PGShmemHeader *hdr;
@@ -870,6 +912,7 @@ PGSharedMemoryCreate(Size size,
 		return hdr;
 	memcpy(AnonymousShmem, hdr, sizeof(PGShmemHeader));
 	return (PGShmemHeader *) AnonymousShmem;
+#endif /* !__ANDROID_PGANDROID__ */
 }
 
 #ifdef EXEC_BACKEND
@@ -969,6 +1012,9 @@ PGSharedMemoryNoReAttach(void)
 void
 PGSharedMemoryDetach(void)
 {
+#ifdef __ANDROID_PGANDROID__
+	UsedShmemSegAddr = NULL;	/* No SysV segment to detach from */
+#else
 	if (UsedShmemSegAddr != NULL)
 	{
 		if ((shmdt(UsedShmemSegAddr) < 0)
@@ -980,6 +1026,7 @@ PGSharedMemoryDetach(void)
 			elog(LOG, "shmdt(%p) failed: %m", UsedShmemSegAddr);
 		UsedShmemSegAddr = NULL;
 	}
+#endif
 
 	if (AnonymousShmem != NULL)
 	{
