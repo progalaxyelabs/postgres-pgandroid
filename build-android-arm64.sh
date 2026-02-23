@@ -4,7 +4,7 @@
 # Prerequisites:
 #   - ANDROID_NDK_HOME environment variable (or NDK r27c on PATH)
 #   - OPENSSL_DIR environment variable pointing to cross-compiled OpenSSL
-#     (defaults to ../pgandroid/deps/openssl-android-arm64 relative to this script)
+#     (defaults to ../libpgandroid/deps/openssl-android-arm64 relative to this script)
 #
 # Usage:
 #   ./build-android-arm64.sh                    # configure + build binary (default)
@@ -20,7 +20,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 NDK="$ANDROID_NDK_HOME"
 TOOLCHAIN=$NDK/toolchains/llvm/prebuilt/linux-x86_64
 CC=$TOOLCHAIN/bin/aarch64-linux-android34-clang
-: "${OPENSSL_DIR:=$(pwd)/../pgandroid/deps/openssl-android-arm64}"
+: "${OPENSSL_DIR:=$(pwd)/../libpgandroid/deps/openssl-android-arm64}"
 
 CLEAN=false
 SKIP_CONFIGURE=false

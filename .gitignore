@@ -43,3 +43,21 @@ lib*.pc
 /Release/
 /tmp_install/
 /portlock/
+
+# pgandroid: configure-generated files
+/src/include/pg_config.h
+/src/include/pg_config_ext.h
+/src/include/pg_config_os.h
+/src/port/pg_config_paths.h
+/src/include/stamp-h
+/src/Makefile.global
+/src/interfaces/ecpg/include/ecpg_config.h
+*.inc.c
+
+# pgandroid: build output directories
+/build-native/
+/build-android-arm64/
+
+# pgandroid: test artifacts
+/test-data/
+/test_pgandroid

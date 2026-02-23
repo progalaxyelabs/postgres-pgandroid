@@ -1,0 +1,60 @@
+name: postgres-pgandroid
+description: >
+  Fork of PostgreSQL 17 with surgical #ifdef __ANDROID_PGANDROID__ guards
+  that make the backend callable as a library function. BootstrapModeMain,
+  PostgresSingleUserMain, and PostgresMain return to the caller instead of
+  calling proc_exit(), enabling embedded single-process use inside Android
+  apps via JNI.
+
+organization: progalaxyelabs
+license: PostgreSQL
+repository: https://github.com/progalaxyelabs/postgres-pgandroid
+
+tech_stack:
+  language: C
+  build_system: GNU Autotools (configure/make) + Android NDK cross-compilation
+  target_platform: Android (arm64-v8a via NDK r27c)
+  postgresql_version: "17.8"
+  upstream_remote: https://github.com/postgres/postgres.git
+  branches:
+    main: pgandroid/REL_17_STABLE
+    dev: jni-v2-direct-call-17
+
+dependencies:
+  build_time:
+    - android-ndk: ">=r27 (set $ANDROID_NDK_HOME)"
+    - autoconf: ">=2.69"
+    - make: ">=4.0"
+  bundled:
+    - openssl: "3.x (cross-compiled, from libpgandroid/deps/)"
+
+key_changes:
+  exit_point_guards:
+    - src/backend/bootstrap/bootstrap.c: "ShutdownXLOG + return instead of proc_exit"
+    - src/backend/tcop/postgres.c: "ShutdownXLOG + return at EOF, DestRemote override"
+    - src/backend/libpq/pqcomm.c: "socket_set_nonblocking no-op, wire protocol I/O"
+  state_reset:
+    - src/backend/access/transam/xlog.c: "xlog_android_reset()"
+    - src/backend/storage/smgr/smgr.c: "smgr_android_reset()"
+    - src/backend/storage/ipc/ipc.c: "atexit_callback guard"
+  headers:
+    - src/include/bootstrap/bootstrap.h: "conditional pg_attribute_noreturn"
+    - src/include/tcop/tcopprot.h: "conditional pg_attribute_noreturn"
+    - src/include/access/xlog.h: "xlog_android_reset declaration"
+    - src/include/storage/smgr.h: "smgr_android_reset declaration"
+  initdb:
+    - src/bin/initdb/initdb.c: "skip snowball/plpgsql (no .so files)"
+  new_files:
+    - src/include/port/android.h: "port header"
+    - src/include/port/android_pgandroid.h: "master Android guard header"
+    - src/template/android: "configure template"
+    - src/makefiles/Makefile.android: "platform makefile"
+    - configure-android-arm64.sh: "configure script"
+    - build-android-arm64.sh: "build script"
+
+artifacts:
+  primary: "backend .o files (837 files, linked by libpgandroid build.sh)"
+  standalone: "libpgandroid.so (via build-android-arm64.sh --format=lib)"
+
+status: active
+created: 2026-02-23
