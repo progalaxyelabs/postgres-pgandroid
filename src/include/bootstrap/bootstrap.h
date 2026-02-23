@@ -33,7 +33,11 @@ extern PGDLLIMPORT Form_pg_attribute attrtypes[MAXATTR];
 extern PGDLLIMPORT int numattr;
 
 
+#ifdef __ANDROID_PGANDROID__
+extern void BootstrapModeMain(int argc, char *argv[], bool check_only);
+#else
 extern void BootstrapModeMain(int argc, char *argv[], bool check_only) pg_attribute_noreturn();
+#endif
 
 extern void closerel(char *relname);
 extern void boot_openrel(char *relname);

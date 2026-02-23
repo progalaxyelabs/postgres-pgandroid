@@ -223,6 +223,9 @@ extern void issue_xlog_fsync(int fd, XLogSegNo segno, TimeLineID tli);
 extern bool RecoveryInProgress(void);
 extern RecoveryState GetRecoveryState(void);
 extern bool XLogInsertAllowed(void);
+#ifdef __ANDROID_PGANDROID__
+extern void xlog_android_reset(void);
+#endif
 extern XLogRecPtr GetXLogInsertRecPtr(void);
 extern XLogRecPtr GetXLogWriteRecPtr(void);
 

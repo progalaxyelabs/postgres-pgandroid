@@ -34,6 +34,7 @@
 #include "access/parallel.h"
 #include "access/printtup.h"
 #include "access/xact.h"
+#include "access/xlog.h"
 #include "catalog/pg_type.h"
 #include "commands/async.h"
 #include "commands/event_trigger.h"
@@ -4133,18 +4134,32 @@ PostgresSingleUserMain(int argc, char *argv[],
 
 	Assert(!IsUnderPostmaster);
 
+#ifdef __ANDROID_PGANDROID__
+#define SINGLE_DBG(msg) do { const char _m[] = msg "\n"; write(STDERR_FILENO, _m, sizeof(_m)-1); } while(0)
+	SINGLE_DBG("SINGLE[1]: enter PostgresSingleUserMain");
+#endif
+
 	/* Initialize startup process environment. */
 	InitStandaloneProcess(argv[0]);
+#ifdef __ANDROID_PGANDROID__
+	SINGLE_DBG("SINGLE[2]: InitStandaloneProcess done");
+#endif
 
 	/*
 	 * Set default values for command-line options.
 	 */
 	InitializeGUCOptions();
+#ifdef __ANDROID_PGANDROID__
+	SINGLE_DBG("SINGLE[3]: InitializeGUCOptions done");
+#endif
 
 	/*
 	 * Parse command-line options.
 	 */
 	process_postgres_switches(argc, argv, PGC_POSTMASTER, &dbname);
+#ifdef __ANDROID_PGANDROID__
+	SINGLE_DBG("SINGLE[4]: process_postgres_switches done");
+#endif
 
 	/* Must have gotten a database name, or have a default (the username) */
 	if (dbname == NULL)
@@ -4165,20 +4180,33 @@ PostgresSingleUserMain(int argc, char *argv[],
 		proc_exit(1);
 #endif
 
+#ifdef __ANDROID_PGANDROID__
+	SINGLE_DBG("SINGLE[5]: SelectConfigFiles done");
+#endif
+
 	/*
 	 * Validate we have been given a reasonable-looking DataDir and change
 	 * into it.
 	 */
 	checkDataDir();
 	ChangeToDataDir();
+#ifdef __ANDROID_PGANDROID__
+	SINGLE_DBG("SINGLE[6]: checkDataDir/ChangeToDataDir done");
+#endif
 
 	/*
 	 * Create lockfile for data directory.
 	 */
 	CreateDataDirLockFile(false);
+#ifdef __ANDROID_PGANDROID__
+	SINGLE_DBG("SINGLE[7]: CreateDataDirLockFile done");
+#endif
 
 	/* read control file (error checking and contains config ) */
 	LocalProcessControlFile(false);
+#ifdef __ANDROID_PGANDROID__
+	SINGLE_DBG("SINGLE[8]: LocalProcessControlFile done");
+#endif
 
 	/*
 	 * process any libraries that should be preloaded at postmaster start
@@ -4187,6 +4215,9 @@ PostgresSingleUserMain(int argc, char *argv[],
 
 	/* Initialize MaxBackends */
 	InitializeMaxBackends();
+#ifdef __ANDROID_PGANDROID__
+	SINGLE_DBG("SINGLE[9]: InitializeMaxBackends done");
+#endif
 
 	/*
 	 * Give preloaded libraries a chance to request additional shared memory.
@@ -4205,8 +4236,14 @@ PostgresSingleUserMain(int argc, char *argv[],
 	 * managers specified in the wal_consistency_checking GUC.
 	 */
 	InitializeWalConsistencyChecking();
+#ifdef __ANDROID_PGANDROID__
+	SINGLE_DBG("SINGLE[10]: about to CreateSharedMemoryAndSemaphores");
+#endif
 
 	CreateSharedMemoryAndSemaphores();
+#ifdef __ANDROID_PGANDROID__
+	SINGLE_DBG("SINGLE[11]: CreateSharedMemoryAndSemaphores done");
+#endif
 
 	/*
 	 * Remember stand-alone backend startup time,roughly at the same point
@@ -4219,11 +4256,17 @@ PostgresSingleUserMain(int argc, char *argv[],
 	 * before we can use LWLocks.
 	 */
 	InitProcess();
+#ifdef __ANDROID_PGANDROID__
+	SINGLE_DBG("SINGLE[12]: InitProcess done");
+#endif
 
 	/*
 	 * Now that sufficient infrastructure has been initialized, PostgresMain()
 	 * can do the rest.
 	 */
+#ifdef __ANDROID_PGANDROID__
+	SINGLE_DBG("SINGLE[13]: calling PostgresMain");
+#endif
 	PostgresMain(dbname, username);
 }
 
@@ -4360,6 +4403,21 @@ PostgresMain(const char *dbname, const char *username)
 	/* Perform initialization specific to a WAL sender process. */
 	if (am_walsender)
 		InitWalSender();
+
+#ifdef __ANDROID_PGANDROID__
+	/*
+	 * pgandroid: When the persistent backend thread sets pgandroid_wire_mode,
+	 * switch to DestRemote so ReadCommand uses pq_getbyte (→ pgandroid_io_read)
+	 * and query results go through pq_putmessage (→ pgandroid_io_write).
+	 * During initdb --single phases, wire_mode is false and we keep DestDebug
+	 * so initdb can read SQL from the redirected stdin tmpfile.
+	 */
+	{
+		extern bool pgandroid_wire_mode;
+		if (pgandroid_wire_mode)
+			whereToSendOutput = DestRemote;
+	}
+#endif
 
 	/*
 	 * Send this backend's cancellation info to the frontend.
@@ -4999,7 +5057,11 @@ PostgresMain(const char *dbname, const char *username)
 				 */
 
 #ifdef __ANDROID_PGANDROID__
-				/* Return instead of exiting — let caller reset state */
+				/*
+				 * Clean shutdown: write checkpoint so the next phase or
+				 * persistent backend doesn't need WAL recovery.
+				 */
+				ShutdownXLOG(0, 0);
 				return;
 #else
 				proc_exit(0);

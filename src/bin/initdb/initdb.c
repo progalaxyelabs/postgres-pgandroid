@@ -3118,13 +3118,19 @@ initialize_data_directory(void)
 
 	setup_collation(cmdfd);
 
+#ifndef __ANDROID_PGANDROID__
+	/* Skip snowball text search dictionaries — requires $libdir/dict_snowball.so */
 	setup_run_file(cmdfd, dictionary_file);
+#endif
 
 	setup_privileges(cmdfd);
 
 	setup_schema(cmdfd);
 
+#ifndef __ANDROID_PGANDROID__
+	/* Skip plpgsql — requires $libdir/plpgsql.so */
 	load_plpgsql(cmdfd);
+#endif
 
 	vacuum_db(cmdfd);
 

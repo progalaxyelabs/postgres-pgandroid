@@ -9572,3 +9572,20 @@ SetWalWriterSleeping(bool sleeping)
 	XLogCtl->WalWriterSleeping = sleeping;
 	SpinLockRelease(&XLogCtl->info_lck);
 }
+
+#ifdef __ANDROID_PGANDROID__
+/*
+ * xlog_android_reset — reset process-local XLOG state between phases.
+ *
+ * After ShutdownXLOG sets LocalXLogInsertAllowed = 0 ("never write WAL again"),
+ * we need to reset it to -1 (unknown) so the next phase's StartupXLOG can
+ * properly re-enable WAL inserts.  Also reset LocalRecoveryInProgress so
+ * RecoveryInProgress() re-checks shared state instead of using stale cache.
+ */
+void
+xlog_android_reset(void)
+{
+	LocalXLogInsertAllowed = -1;
+	LocalRecoveryInProgress = true;
+}
+#endif

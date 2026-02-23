@@ -141,6 +141,23 @@ static dlist_head unpinned_relns;
 static void smgrshutdown(int code, Datum arg);
 static void smgrdestroy(SMgrRelation reln);
 
+#ifdef __ANDROID_PGANDROID__
+/*
+ * smgr_android_reset -- discard all smgr state without closing files.
+ *
+ * Called between initdb phases (bootstrap → single-user) so that the
+ * next phase starts with a clean smgr hash table.  The kernel file
+ * descriptors are already closed by closeAllVfds(); trying to close
+ * them again via smgrreleaseall would access the stale VFD table.
+ */
+void
+smgr_android_reset(void)
+{
+	SMgrRelationHash = NULL;
+	dlist_init(&unpinned_relns);
+}
+#endif
+
 
 /*
  * smgrinit(), smgrshutdown() -- Initialize or shut down storage

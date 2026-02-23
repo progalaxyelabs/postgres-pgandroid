@@ -80,6 +80,9 @@ extern void smgrpin(SMgrRelation reln);
 extern void smgrunpin(SMgrRelation reln);
 extern void smgrclose(SMgrRelation reln);
 extern void smgrdestroyall(void);
+#ifdef __ANDROID_PGANDROID__
+extern void smgr_android_reset(void);
+#endif
 extern void smgrrelease(SMgrRelation reln);
 extern void smgrreleaseall(void);
 extern void smgrreleaserellocator(RelFileLocatorBackend rlocator);

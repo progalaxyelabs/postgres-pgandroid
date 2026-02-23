@@ -81,10 +81,17 @@ extern void ProcessClientWriteInterrupt(bool blocked);
 
 extern void process_postgres_switches(int argc, char *argv[],
 									  GucContext ctx, const char **dbname);
+#ifdef __ANDROID_PGANDROID__
+extern void PostgresSingleUserMain(int argc, char *argv[],
+								   const char *username);
+extern void PostgresMain(const char *dbname,
+						 const char *username);
+#else
 extern void PostgresSingleUserMain(int argc, char *argv[],
 								   const char *username) pg_attribute_noreturn();
 extern void PostgresMain(const char *dbname,
 						 const char *username) pg_attribute_noreturn();
+#endif
 extern long get_stack_depth_rlimit(void);
 extern void ResetUsage(void);
 extern void ShowUsage(const char *title);

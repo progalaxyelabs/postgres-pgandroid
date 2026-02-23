@@ -300,6 +300,15 @@ shmem_exit(int code)
 static void
 atexit_callback(void)
 {
+#ifdef __ANDROID_PGANDROID__
+	/*
+	 * On Android, cleanup is handled explicitly by ShutdownXLOG calls in the
+	 * EOF handlers (bootstrap.c, postgres.c) and pgandroid_reset_state()
+	 * between phases. Letting atexit fire proc_exit_prepare would double-call
+	 * ShutdownXLOG and PANIC ("cannot make new WAL entries during recovery").
+	 */
+	return;
+#endif
 	/* Clean up everything that must be cleaned up */
 	/* ... too bad we don't know the real exit code ... */
 	proc_exit_prepare(-1);

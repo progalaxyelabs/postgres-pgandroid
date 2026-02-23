@@ -23,6 +23,7 @@
 #include "access/tableam.h"
 #include "access/toast_compression.h"
 #include "access/xact.h"
+#include "access/xlog.h"
 #include "bootstrap/bootstrap.h"
 #include "catalog/index.h"
 #include "catalog/pg_collation.h"
@@ -293,6 +294,9 @@ BootstrapModeMain(int argc, char *argv[], bool check_only)
 	}
 
 	/* Acquire configuration parameters */
+#ifdef __ANDROID_PGANDROID__
+	elog(LOG, "pgandroid bootstrap: SelectConfigFiles");
+#endif
 	if (!SelectConfigFiles(userDoption, progname))
 		proc_exit(1);
 
@@ -310,6 +314,9 @@ BootstrapModeMain(int argc, char *argv[], bool check_only)
 
 	InitializeMaxBackends();
 
+#ifdef __ANDROID_PGANDROID__
+	elog(LOG, "pgandroid bootstrap: CreateSharedMemoryAndSemaphores");
+#endif
 	CreateSharedMemoryAndSemaphores();
 
 	/*
@@ -327,11 +334,17 @@ BootstrapModeMain(int argc, char *argv[], bool check_only)
 	/*
 	 * Do backend-like initialization for bootstrap mode
 	 */
+#ifdef __ANDROID_PGANDROID__
+	elog(LOG, "pgandroid bootstrap: InitProcess");
+#endif
 	InitProcess();
 
 	BaseInit();
 
 	bootstrap_signals();
+#ifdef __ANDROID_PGANDROID__
+	elog(LOG, "pgandroid bootstrap: BootStrapXLOG");
+#endif
 	BootStrapXLOG();
 
 	/*
@@ -344,6 +357,9 @@ BootstrapModeMain(int argc, char *argv[], bool check_only)
 		elog(ERROR, "backend is incorrectly linked to frontend functions");
 #endif
 
+#ifdef __ANDROID_PGANDROID__
+	elog(LOG, "pgandroid bootstrap: InitPostgres");
+#endif
 	InitPostgres(NULL, InvalidOid, NULL, InvalidOid, 0, NULL);
 
 	/* Initialize stuff for bootstrap-file processing */
@@ -356,9 +372,15 @@ BootstrapModeMain(int argc, char *argv[], bool check_only)
 	/*
 	 * Process bootstrap input.
 	 */
+#ifdef __ANDROID_PGANDROID__
+	elog(LOG, "pgandroid bootstrap: boot_yyparse starting");
+#endif
 	StartTransactionCommand();
 	boot_yyparse();
 	CommitTransactionCommand();
+#ifdef __ANDROID_PGANDROID__
+	elog(LOG, "pgandroid bootstrap: boot_yyparse done");
+#endif
 
 	/*
 	 * We should now know about all mapped relations, so it's okay to write
@@ -369,6 +391,14 @@ BootstrapModeMain(int argc, char *argv[], bool check_only)
 	/* Clean up and exit */
 	cleanup();
 #ifdef __ANDROID_PGANDROID__
+	/*
+	 * Properly shut down XLOG to write a clean-shutdown checkpoint.
+	 * Without this, the next single-user phase detects "not properly shut
+	 * down" and starts WAL recovery, which crashes because VFD/smgr state
+	 * is stale from the bootstrap phase.
+	 */
+	ShutdownXLOG(0, 0);
+	elog(LOG, "pgandroid bootstrap: returning after clean shutdown");
 	/* Return instead of exiting so initdb can proceed to the next phase */
 	return;
 #else

@@ -879,6 +879,10 @@ RemoveSocketFiles(void)
 static void
 socket_set_nonblocking(bool nonblocking)
 {
+#ifdef __ANDROID_PGANDROID__
+	/* No real socket — blocking mode is irrelevant for in-memory I/O */
+	return;
+#endif
 	if (MyProcPort == NULL)
 		ereport(ERROR,
 				(errcode(ERRCODE_CONNECTION_DOES_NOT_EXIST),
