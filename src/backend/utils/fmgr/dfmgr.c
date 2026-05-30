@@ -203,6 +203,16 @@ internal_load_library(const char *libname)
 		/*
 		 * Check for same files - different paths (ie, symlink or link)
 		 */
+#ifdef __ANDROID_PGANDROID__
+		/*
+		 * In embedded mode, C libraries (plpgsql, pgcrypto) are compiled
+		 * directly into libpgandroid.so.  The resolved file path does not
+		 * exist on the device — __wrap_dlopen intercepts the dlopen() call
+		 * and returns dlopen(NULL) (self-handle).  Skip the stat() check
+		 * and inode dedup; proceed directly to dlopen().
+		 */
+		memset(&stat_buf, 0, sizeof(stat_buf));
+#else
 		if (stat(libname, &stat_buf) == -1)
 			ereport(ERROR,
 					(errcode_for_file_access(),
@@ -214,6 +224,7 @@ internal_load_library(const char *libname)
 			 !SAME_INODE(stat_buf, *file_scanner);
 			 file_scanner = file_scanner->next)
 			;
+#endif
 	}
 
 	if (file_scanner == NULL)
